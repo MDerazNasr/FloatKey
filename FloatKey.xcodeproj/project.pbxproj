@@ -10,6 +10,7 @@
 		FF0000000000000000000002 /* FloatKeyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000001 /* FloatKeyApp.swift */; };
 		FF0000000000000000000006 /* FloatKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000005 /* FloatKeyTests.swift */; };
 		FF0000000000000000000011 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000010 /* Settings.swift */; };
+		FF0000000000000000000013 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* AppState.swift */; };
 		FF0000000000000000000015 /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* SettingsTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -31,6 +32,7 @@
 		FF0000000000000000000004 /* FloatKey.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FloatKey.entitlements; sourceTree = "<group>"; };
 		FF0000000000000000000005 /* FloatKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatKeyTests.swift; sourceTree = "<group>"; };
 		FF0000000000000000000010 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		FF0000000000000000000012 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		FF0000000000000000000014 /* SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -110,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				FF0000000000000000000010 /* Settings.swift */,
+				FF0000000000000000000012 /* AppState.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -230,6 +233,7 @@
 			files = (
 				FF0000000000000000000002 /* FloatKeyApp.swift in Sources */,
 				FF0000000000000000000011 /* Settings.swift in Sources */,
+				FF0000000000000000000013 /* AppState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
