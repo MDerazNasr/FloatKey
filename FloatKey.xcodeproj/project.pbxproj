@@ -12,6 +12,7 @@
 		FF0000000000000000000011 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000010 /* Settings.swift */; };
 		FF0000000000000000000013 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* AppState.swift */; };
 		FF0000000000000000000015 /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* SettingsTests.swift */; };
+		FF0000000000000000000017 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000016 /* AppStateTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -34,6 +35,7 @@
 		FF0000000000000000000010 /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		FF0000000000000000000012 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		FF0000000000000000000014 /* SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTests.swift; sourceTree = "<group>"; };
+		FF0000000000000000000016 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +131,7 @@
 			children = (
 				FF0000000000000000000005 /* FloatKeyTests.swift */,
 				FF0000000000000000000014 /* SettingsTests.swift */,
+				FF0000000000000000000016 /* AppStateTests.swift */,
 			);
 			path = FloatKeyTests;
 			sourceTree = "<group>";
@@ -243,6 +246,7 @@
 			files = (
 				FF0000000000000000000006 /* FloatKeyTests.swift in Sources */,
 				FF0000000000000000000015 /* SettingsTests.swift in Sources */,
+				FF0000000000000000000017 /* AppStateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
