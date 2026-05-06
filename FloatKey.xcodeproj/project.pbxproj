@@ -13,6 +13,11 @@
 		FF0000000000000000000013 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* AppState.swift */; };
 		FF0000000000000000000015 /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* SettingsTests.swift */; };
 		FF0000000000000000000017 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000016 /* AppStateTests.swift */; };
+		FF0000000000000000000021 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000020 /* SettingsView.swift */; };
+		FF0000000000000000000023 /* ControlsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000022 /* ControlsTab.swift */; };
+		FF0000000000000000000025 /* ShortcutsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000024 /* ShortcutsTab.swift */; };
+		FF0000000000000000000027 /* BrowsersTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000026 /* BrowsersTab.swift */; };
+		FF0000000000000000000029 /* AboutTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000028 /* AboutTab.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +41,11 @@
 		FF0000000000000000000012 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		FF0000000000000000000014 /* SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTests.swift; sourceTree = "<group>"; };
 		FF0000000000000000000016 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
+		FF0000000000000000000020 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		FF0000000000000000000022 /* ControlsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsTab.swift; sourceTree = "<group>"; };
+		FF0000000000000000000024 /* ShortcutsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsTab.swift; sourceTree = "<group>"; };
+		FF0000000000000000000026 /* BrowsersTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowsersTab.swift; sourceTree = "<group>"; };
+		FF0000000000000000000028 /* AboutTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutTab.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +116,11 @@
 		AA0000000000000000000007 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				FF0000000000000000000020 /* SettingsView.swift */,
+				FF0000000000000000000022 /* ControlsTab.swift */,
+				FF0000000000000000000024 /* ShortcutsTab.swift */,
+				FF0000000000000000000026 /* BrowsersTab.swift */,
+				FF0000000000000000000028 /* AboutTab.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -237,6 +252,11 @@
 				FF0000000000000000000002 /* FloatKeyApp.swift in Sources */,
 				FF0000000000000000000011 /* Settings.swift in Sources */,
 				FF0000000000000000000013 /* AppState.swift in Sources */,
+				FF0000000000000000000021 /* SettingsView.swift in Sources */,
+				FF0000000000000000000023 /* ControlsTab.swift in Sources */,
+				FF0000000000000000000025 /* ShortcutsTab.swift in Sources */,
+				FF0000000000000000000027 /* BrowsersTab.swift in Sources */,
+				FF0000000000000000000029 /* AboutTab.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
