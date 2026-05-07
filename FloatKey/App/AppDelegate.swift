@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     let state = AppState()
     private let detector = WindowDetector()
     private let overlay = OverlayWindow()
+    private let hud = HUDController()
     private lazy var hotkeyListener = HotkeyListener(delegate: self)
     private lazy var motionEngine = MotionEngine(delegate: self)
     private var heldArrow: ArrowDirection?
@@ -69,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             if let frame = AXWindowIO.frame(window) {
                 snappedFrame = frame
                 overlay.show(around: frame, color: OverlayPalette.detect)
+                if UserDefaults.standard.bool(forKey: Settings.Keys.showHUDOnDetect) {
+                    hud.show(text: HUDText.detect, near: frame)
+                }
             }
             NSLog("FloatKey: detected floating window")
         case .failure(let err):
@@ -76,6 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             snappedFrame = nil
             state.exitToIdle()
             overlay.hide()
+            if UserDefaults.standard.bool(forKey: Settings.Keys.showHUDOnDetect) {
+                hud.show(text: HUDText.none, near: nil)
+            }
             NSSound.beep()
             NSLog("FloatKey: detect failed: \(err)")
         }
@@ -86,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         snappedFrame = nil
         state.exitToIdle()
         overlay.hide()
+        hud.hide()
         motionEngine.stop()
         heldArrow = nil
     }
@@ -152,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         state.enterMove()
         if state.mode == .move {
             overlay.updateColor(OverlayPalette.move)
+            hudForCurrentMode()
         }
     }
 
@@ -159,11 +168,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         state.enterResize()
         if case .resize = state.mode {
             overlay.updateColor(OverlayPalette.resize)
+            hudForCurrentMode()
         }
     }
 
     func invokeToggleResizeSubmode() {
         state.toggleResizeSubmode()
+        hudForCurrentMode()
+    }
+
+    private func hudForCurrentMode() {
+        guard UserDefaults.standard.bool(forKey: Settings.Keys.showHUDOnDetect) else { return }
+        let frame = targetWindow.flatMap { AXWindowIO.frame($0) }
+        switch state.mode {
+        case .move:
+            hud.show(text: HUDText.move, near: frame)
+        case .resize(.edges):
+            hud.show(text: HUDText.resizeEdges, near: frame)
+        case .resize(.scale):
+            hud.show(text: HUDText.resizeScale, near: frame)
+        case .detect:
+            hud.show(text: HUDText.detect, near: frame)
+        case .idle:
+            hud.hide()
+        }
     }
 
     func invokeResetSize() {
