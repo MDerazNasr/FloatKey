@@ -12,12 +12,10 @@ struct ShortcutsTab: View {
         Form {
             Section("Global") {
                 LabeledContent("Detect floating window") {
-                    HStack(spacing: 8) {
-                        keyCap(prettyDetect)
-                        Button("Remap...") {}
-                            .disabled(true)
-                            .help("Available once HotkeyListener lands")
-                    }
+                    HotkeyRecorder(
+                        hotkey: $detectHotkey,
+                        defaultValue: Settings.Defaults.detectHotkey
+                    )
                 }
                 LabeledContent("Open settings window") { keyCap("⌘,") }
                 LabeledContent("Quit FloatKey") { keyCap("⌘Q") }
@@ -46,27 +44,6 @@ struct ShortcutsTab: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-    }
-
-    // Convert the persisted plain-text hotkey identifier ("cmd+shift+f")
-    // into a glyph string the user actually recognizes.
-    private var prettyDetect: String {
-        prettyHotkey(detectHotkey)
-    }
-
-    private func prettyHotkey(_ raw: String) -> String {
-        let parts = raw.lowercased().split(separator: "+").map(String.init)
-        var glyphs: [String] = []
-        for p in parts {
-            switch p {
-            case "cmd", "command": glyphs.append("⌘")
-            case "shift": glyphs.append("⇧")
-            case "opt", "option", "alt": glyphs.append("⌥")
-            case "ctrl", "control": glyphs.append("⌃")
-            default: glyphs.append(p.uppercased())
-            }
-        }
-        return glyphs.joined()
     }
 
     private func keyCap(_ text: String) -> some View {

@@ -19,6 +19,7 @@
 		FF0000000000000000000027 /* BrowsersTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000026 /* BrowsersTab.swift */; };
 		FF0000000000000000000029 /* AboutTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000028 /* AboutTab.swift */; };
 		FF000000000000000000002B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000002A /* AppDelegate.swift */; };
+		FF000000000000000000002D /* HotkeyRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000002C /* HotkeyRecorder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +49,7 @@
 		FF0000000000000000000026 /* BrowsersTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowsersTab.swift; sourceTree = "<group>"; };
 		FF0000000000000000000028 /* AboutTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutTab.swift; sourceTree = "<group>"; };
 		FF000000000000000000002A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		FF000000000000000000002C /* HotkeyRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +126,7 @@
 				FF0000000000000000000024 /* ShortcutsTab.swift */,
 				FF0000000000000000000026 /* BrowsersTab.swift */,
 				FF0000000000000000000028 /* AboutTab.swift */,
+				FF000000000000000000002C /* HotkeyRecorder.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -261,6 +264,7 @@
 				FF0000000000000000000027 /* BrowsersTab.swift in Sources */,
 				FF0000000000000000000029 /* AboutTab.swift in Sources */,
 				FF000000000000000000002B /* AppDelegate.swift in Sources */,
+				FF000000000000000000002D /* HotkeyRecorder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
