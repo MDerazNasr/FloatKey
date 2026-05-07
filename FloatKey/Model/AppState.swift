@@ -21,9 +21,23 @@ final class AppState: ObservableObject {
 
     @Published private(set) var mode: Mode = .idle
 
+    @Published var isEnabled: Bool {
+        didSet { UserDefaults.standard.set(isEnabled, forKey: Settings.Keys.enabled) }
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Settings.Keys.enabled) == nil {
+            self.isEnabled = Settings.Defaults.enabled
+        } else {
+            self.isEnabled = defaults.bool(forKey: Settings.Keys.enabled)
+        }
+    }
+
     func enterDetect() {
         // Caller is expected to verify a window was actually found
         // before invoking this. AppState does not know about windows.
+        guard isEnabled else { return }
         mode = .detect
     }
 

@@ -13,6 +13,7 @@ enum Settings {
         static let showHUDOnDetect = "settings.showHUDOnDetect"
         static let detectHotkey = "settings.detectHotkey"
         static let browserPriority = "settings.browserPriority"
+        static let enabled = "settings.enabled"
     }
 
     enum Defaults {
@@ -31,6 +32,7 @@ enum Settings {
             "com.brave.Browser",
             "com.microsoft.edgemac"
         ]
+        static let enabled: Bool = true
     }
 
     enum Ranges {
