@@ -132,6 +132,11 @@ enum AXWindowIO {
         return s
     }
 
+    static func frame(_ window: AXUIElement) -> CGRect? {
+        guard let p = position(window), let s = size(window) else { return nil }
+        return CGRect(origin: p, size: s)
+    }
+
     @discardableResult
     static func setPosition(_ window: AXUIElement, _ p: CGPoint) -> AXError {
         var p = p

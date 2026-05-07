@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let state = AppState()
     private let detector = WindowDetector()
+    private let overlay = OverlayWindow()
 
     // Held for the lifetime of a detect/move/resize session. Cleared
     // when the session ends (ESC or window-closed) so a stale reference
@@ -52,10 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .success(let window):
             targetWindow = window
             state.enterDetect()
+            if let frame = AXWindowIO.frame(window) {
+                overlay.show(around: frame, color: OverlayPalette.detect)
+            }
             NSLog("FloatKey: detected floating window")
         case .failure(let err):
             targetWindow = nil
             state.exitToIdle()
+            overlay.hide()
             NSSound.beep()
             NSLog("FloatKey: detect failed: \(err)")
         }
@@ -64,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func clearTarget() {
         targetWindow = nil
         state.exitToIdle()
+        overlay.hide()
     }
 
     // Seeds UserDefaults so first-run reads in feature code return spec
