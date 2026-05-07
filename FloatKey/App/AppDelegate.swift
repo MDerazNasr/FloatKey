@@ -8,11 +8,12 @@ import ServiceManagement
 // outlive any single SwiftUI view. SettingsLink / Settings scene are
 // avoided because they are unreliable inside MenuBarExtra on macOS 14+.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate {
 
     let state = AppState()
     private let detector = WindowDetector()
     private let overlay = OverlayWindow()
+    private lazy var hotkeyListener = HotkeyListener(delegate: self)
 
     // Held for the lifetime of a detect/move/resize session. Cleared
     // when the session ends (ESC or window-closed) so a stale reference
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerDefaults()
         promptForAccessibilityIfNeeded()
         applyLaunchAtLogin(enabled: UserDefaults.standard.bool(forKey: Settings.Keys.launchAtLogin))
+        hotkeyListener.start()
     }
 
     func showSettings() {
@@ -119,5 +121,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    // HotkeyDelegate
+
+    var isEnabled: Bool { state.isEnabled }
+    var isActive: Bool { state.isActive }
+
+    func invokeDetect() { detectWindow() }
+
+    func invokeExit() { clearTarget() }
+
+    func invokeEnterMove() {
+        state.enterMove()
+        if state.mode == .move {
+            overlay.updateColor(OverlayPalette.move)
+        }
+    }
+
+    func invokeEnterResize() {
+        state.enterResize()
+        if case .resize = state.mode {
+            overlay.updateColor(OverlayPalette.resize)
+        }
+    }
+
+    func invokeToggleResizeSubmode() {
+        state.toggleResizeSubmode()
+    }
+
+    func invokeResetSize() {
+        // Wired in resize-mode branch.
+    }
+
+    func invokeArrow(_ dir: ArrowDirection, shift: Bool) {
+        // Wired in move-mode and resize-mode branches.
     }
 }

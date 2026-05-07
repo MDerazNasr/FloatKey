@@ -24,6 +24,7 @@
 		FF0000000000000000000031 /* WindowDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000030 /* WindowDetector.swift */; };
 		FF0000000000000000000033 /* WindowDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000032 /* WindowDetectorTests.swift */; };
 		FF0000000000000000000035 /* OverlayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000034 /* OverlayWindow.swift */; };
+		FF0000000000000000000037 /* HotkeyListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000036 /* HotkeyListener.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -58,6 +59,7 @@
 		FF0000000000000000000030 /* WindowDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDetector.swift; sourceTree = "<group>"; };
 		FF0000000000000000000032 /* WindowDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDetectorTests.swift; sourceTree = "<group>"; };
 		FF0000000000000000000034 /* OverlayWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindow.swift; sourceTree = "<group>"; };
+		FF0000000000000000000036 /* HotkeyListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyListener.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +126,7 @@
 			children = (
 				FF0000000000000000000030 /* WindowDetector.swift */,
 				FF0000000000000000000034 /* OverlayWindow.swift */,
+				FF0000000000000000000036 /* HotkeyListener.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -280,6 +283,7 @@
 				FF000000000000000000002F /* MenuBarView.swift in Sources */,
 				FF0000000000000000000031 /* WindowDetector.swift in Sources */,
 				FF0000000000000000000035 /* OverlayWindow.swift in Sources */,
+				FF0000000000000000000037 /* HotkeyListener.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
