@@ -31,7 +31,7 @@ final class HotkeyListener {
             return
         }
 
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        let mask = CGEventMask((1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue))
         let userInfo = Unmanaged.passUnretained(self).toOpaque()
 
         guard let tap = CGEvent.tapCreate(
@@ -88,9 +88,22 @@ final class HotkeyListener {
             return Unmanaged.passUnretained(event)
         }
 
-        guard type == .keyDown else { return Unmanaged.passUnretained(event) }
+        guard type == .keyDown || type == .keyUp else { return Unmanaged.passUnretained(event) }
         guard let delegate = delegate else { return Unmanaged.passUnretained(event) }
         guard delegate.isEnabled else { return Unmanaged.passUnretained(event) }
+
+        let keycode = event.getIntegerValueField(.keyboardEventKeycode)
+
+        // KeyUp matters only for arrows, to stop continuous motion
+        // when the user releases. Other keyUps pass through.
+        if type == .keyUp {
+            if delegate.isActive, (123...126).contains(keycode) {
+                let dir = ArrowDirection.from(keycode: keycode)
+                DispatchQueue.main.async { [weak delegate] in delegate?.invokeArrowUp(dir) }
+                return nil
+            }
+            return Unmanaged.passUnretained(event)
+        }
 
         let detect = UserDefaults.standard.string(forKey: Settings.Keys.detectHotkey)
             ?? Settings.Defaults.detectHotkey
@@ -103,7 +116,7 @@ final class HotkeyListener {
         // Mode keys. Only fire when we are in an active mode so normal
         // typing in other apps is not disturbed.
         if delegate.isActive {
-            switch event.getIntegerValueField(.keyboardEventKeycode) {
+            switch keycode {
             case 53: // ESC
                 DispatchQueue.main.async { [weak delegate] in delegate?.invokeExit() }
                 return nil
@@ -119,10 +132,13 @@ final class HotkeyListener {
             case 15: // R
                 DispatchQueue.main.async { [weak delegate] in delegate?.invokeResetSize() }
                 return nil
-            case 123, 124, 125, 126: // arrow keys: left, right, down, up
-                let dir = ArrowDirection.from(keycode: event.getIntegerValueField(.keyboardEventKeycode))
+            case 123, 124, 125, 126:
+                let dir = ArrowDirection.from(keycode: keycode)
                 let shift = event.flags.contains(.maskShift)
-                DispatchQueue.main.async { [weak delegate] in delegate?.invokeArrow(dir, shift: shift) }
+                let isAutorepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+                DispatchQueue.main.async { [weak delegate] in
+                    delegate?.invokeArrow(dir, shift: shift, autorepeat: isAutorepeat)
+                }
                 return nil
             default:
                 break
@@ -147,7 +163,8 @@ protocol HotkeyDelegate: AnyObject {
     func invokeEnterResize()
     func invokeToggleResizeSubmode()
     func invokeResetSize()
-    func invokeArrow(_ dir: ArrowDirection, shift: Bool)
+    func invokeArrow(_ dir: ArrowDirection, shift: Bool, autorepeat: Bool)
+    func invokeArrowUp(_ dir: ArrowDirection)
 }
 
 enum ArrowDirection {
@@ -160,6 +177,18 @@ enum ArrowDirection {
         case 125: return .down
         case 126: return .up
         default: return .up
+        }
+    }
+
+    // AX coordinates put +y downward, so "up" on the keyboard means
+    // decreasing y in window-position space. The vector is unit-length
+    // so callers can scale it by the speed setting.
+    var axUnitVector: CGVector {
+        switch self {
+        case .up: return CGVector(dx: 0, dy: -1)
+        case .down: return CGVector(dx: 0, dy: 1)
+        case .left: return CGVector(dx: -1, dy: 0)
+        case .right: return CGVector(dx: 1, dy: 0)
         }
     }
 }

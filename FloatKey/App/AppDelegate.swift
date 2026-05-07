@@ -8,12 +8,14 @@ import ServiceManagement
 // outlive any single SwiftUI view. SettingsLink / Settings scene are
 // avoided because they are unreliable inside MenuBarExtra on macOS 14+.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, MotionEngineDelegate {
 
     let state = AppState()
     private let detector = WindowDetector()
     private let overlay = OverlayWindow()
     private lazy var hotkeyListener = HotkeyListener(delegate: self)
+    private lazy var motionEngine = MotionEngine(delegate: self)
+    private var heldArrow: ArrowDirection?
 
     // Held for the lifetime of a detect/move/resize session. Cleared
     // when the session ends (ESC or window-closed) so a stale reference
@@ -154,7 +156,92 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate {
         // Wired in resize-mode branch.
     }
 
-    func invokeArrow(_ dir: ArrowDirection, shift: Bool) {
-        // Wired in move-mode and resize-mode branches.
+    func invokeArrow(_ dir: ArrowDirection, shift: Bool, autorepeat: Bool) {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else {
+            clearTarget()
+            return
+        }
+
+        switch state.mode {
+        case .move:
+            if autorepeat {
+                startContinuousMove(dir: dir)
+            } else {
+                singleStepMove(target: target, dir: dir)
+            }
+        case .resize:
+            // Branch 10 wires resize arrow handling.
+            break
+        default:
+            break
+        }
+    }
+
+    func invokeArrowUp(_ dir: ArrowDirection) {
+        if heldArrow == dir {
+            motionEngine.stop()
+            heldArrow = nil
+        }
+    }
+
+    private func singleStepMove(target: AXUIElement, dir: ArrowDirection) {
+        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
+        let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.speed))
+        let v = dir.axUnitVector
+        let proposed = CGPoint(x: pos.x + v.dx * step, y: pos.y + v.dy * step)
+        let clamped = clampToVisibleFrame(point: proposed, size: size)
+        AXWindowIO.setPosition(target, clamped)
+        overlay.updateFrame(CGRect(origin: clamped, size: size))
+    }
+
+    private func startContinuousMove(dir: ArrowDirection) {
+        if heldArrow == dir { return }
+        heldArrow = dir
+        motionEngine.start(direction: dir.axUnitVector)
+    }
+
+    private func clampToVisibleFrame(point: CGPoint, size: CGSize) -> CGPoint {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return point }
+        let frame = ScreenClamp.axVisibleFrame(for: screen)
+        return ScreenClamp.clamp(point: point, size: size, to: frame)
+    }
+
+    // MotionEngineDelegate
+
+    var fluidityCurve: FluidityCurve {
+        FluidityCurve.from(fluidity: UserDefaults.standard.integer(forKey: Settings.Keys.fluidity))
+    }
+
+    var baseStep: Int {
+        UserDefaults.standard.integer(forKey: Settings.Keys.speed)
+    }
+
+    var holdAcceleration: Int {
+        UserDefaults.standard.integer(forKey: Settings.Keys.holdAcceleration)
+    }
+
+    func applyDelta(_ delta: CGVector) {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else {
+            clearTarget()
+            motionEngine.stop()
+            heldArrow = nil
+            return
+        }
+        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
+
+        let proposed = CGPoint(x: pos.x + delta.dx, y: pos.y + delta.dy)
+
+        switch state.mode {
+        case .move:
+            let clamped = clampToVisibleFrame(point: proposed, size: size)
+            AXWindowIO.setPosition(target, clamped)
+            overlay.updateFrame(CGRect(origin: clamped, size: size))
+        case .resize:
+            // Branch 10 swaps in resize behavior.
+            break
+        default:
+            motionEngine.stop()
+            heldArrow = nil
+        }
     }
 }
