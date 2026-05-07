@@ -11,6 +11,12 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let state = AppState()
+    private let detector = WindowDetector()
+
+    // Held for the lifetime of a detect/move/resize session. Cleared
+    // when the session ends (ESC or window-closed) so a stale reference
+    // is never written to.
+    private(set) var targetWindow: AXUIElement?
 
     private var settingsWindow: NSWindow?
 
@@ -41,11 +47,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func detectWindow() {
-        // WindowDetector lands on the next branch and replaces this
-        // stub. For now a system beep gives audible confirmation that
-        // the menu item routed correctly.
-        NSSound.beep()
-        NSLog("FloatKey: detectWindow invoked, no detector wired yet.")
+        guard state.isEnabled else { return }
+        switch detector.detect() {
+        case .success(let window):
+            targetWindow = window
+            state.enterDetect()
+            NSLog("FloatKey: detected floating window")
+        case .failure(let err):
+            targetWindow = nil
+            state.exitToIdle()
+            NSSound.beep()
+            NSLog("FloatKey: detect failed: \(err)")
+        }
+    }
+
+    func clearTarget() {
+        targetWindow = nil
+        state.exitToIdle()
     }
 
     // Seeds UserDefaults so first-run reads in feature code return spec
