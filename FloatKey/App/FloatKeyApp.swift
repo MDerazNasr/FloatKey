@@ -6,10 +6,7 @@ struct FloatKeyApp: App {
         MenuBarExtra("FloatKey", systemImage: "square.dashed") {
             Text("FloatKey scaffold")
             Divider()
-            Button("Settings...") {
-                openSettingsWindow()
-            }
-            .keyboardShortcut(",")
+            settingsMenuItem
             Divider()
             Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
@@ -24,12 +21,23 @@ struct FloatKeyApp: App {
         }
     }
 
-    // LSUIElement apps are not active by default, so the Settings
-    // window opens behind everything unless we activate first. The
-    // showSettingsWindow: selector is the macOS 13+ entry point that
-    // SwiftUI's Settings scene responds to.
-    private func openSettingsWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+    // SettingsLink is the canonical opener on macOS 14+ and works in
+    // LSUIElement apps where the responder-chain selector path can fail
+    // (no app main menu means showSettingsWindow: has no target). The
+    // older selector remains as a macOS 13 fallback.
+    @ViewBuilder
+    private var settingsMenuItem: some View {
+        if #available(macOS 14.0, *) {
+            SettingsLink {
+                Text("Settings...")
+            }
+            .keyboardShortcut(",")
+        } else {
+            Button("Settings...") {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            }
+            .keyboardShortcut(",")
+        }
     }
 }
