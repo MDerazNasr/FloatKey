@@ -4,7 +4,7 @@ Project: **FloatKey** — macOS menu-bar utility for keyboard control of floatin
 
 ## Stack
 
-- macOS 13+ (Ventura), `MACOSX_DEPLOYMENT_TARGET = 13.0`
+- macOS 14+ (Sonoma), `MACOSX_DEPLOYMENT_TARGET = 14.0` (bumped from spec's 13 because CADisplayLink direct construction is macOS 14+)
 - Swift 5 mode (`SWIFT_VERSION = 5.0`) on the installed Xcode/Swift 6 toolchain
 - SwiftUI (`MenuBarExtra`) + AppKit interop (`NSWindow`, `NSPanel`)
 - Apple frameworks only: `ApplicationServices` (AXUIElement), `CoreGraphics` (CGEvent tap), `QuartzCore` (CADisplayLink), `AppKit`
