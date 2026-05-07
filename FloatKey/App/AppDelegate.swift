@@ -16,6 +16,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     private lazy var hotkeyListener = HotkeyListener(delegate: self)
     private lazy var motionEngine = MotionEngine(delegate: self)
     private var heldArrow: ArrowDirection?
+    private var heldShift: Bool = false
+
+    // Snapped frame remembered at detect time; resize-mode R returns
+    // the window to it. Cleared whenever a new detect succeeds or the
+    // session ends so it never refers to a stale window.
+    private var snappedFrame: CGRect?
+
+    // Spec-fixed bounds; max scales with the screen the window lives on.
+    private static let minSize = CGSize(width: 160, height: 90)
 
     // Held for the lifetime of a detect/move/resize session. Cleared
     // when the session ends (ESC or window-closed) so a stale reference
@@ -58,11 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             targetWindow = window
             state.enterDetect()
             if let frame = AXWindowIO.frame(window) {
+                snappedFrame = frame
                 overlay.show(around: frame, color: OverlayPalette.detect)
             }
             NSLog("FloatKey: detected floating window")
         case .failure(let err):
             targetWindow = nil
+            snappedFrame = nil
             state.exitToIdle()
             overlay.hide()
             NSSound.beep()
@@ -72,8 +83,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
 
     func clearTarget() {
         targetWindow = nil
+        snappedFrame = nil
         state.exitToIdle()
         overlay.hide()
+        motionEngine.stop()
+        heldArrow = nil
     }
 
     // Seeds UserDefaults so first-run reads in feature code return spec
@@ -153,7 +167,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     }
 
     func invokeResetSize() {
-        // Wired in resize-mode branch.
+        guard let target = targetWindow, let snap = snappedFrame else { return }
+        AXWindowIO.setSize(target, snap.size)
+        AXWindowIO.setPosition(target, snap.origin)
+        overlay.updateFrame(snap)
     }
 
     func invokeArrow(_ dir: ArrowDirection, shift: Bool, autorepeat: Bool) {
@@ -165,13 +182,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         switch state.mode {
         case .move:
             if autorepeat {
+                heldShift = shift
                 startContinuousMove(dir: dir)
             } else {
                 singleStepMove(target: target, dir: dir)
             }
-        case .resize:
-            // Branch 10 wires resize arrow handling.
-            break
+        case .resize(let sub):
+            heldShift = shift
+            // Resize is always discrete-per-keypress for predictability;
+            // streaming a resize via the motion engine fights AX's
+            // resize granularity in some browsers and produces jitter.
+            switch sub {
+            case .edges:
+                resizeEdges(target: target, dir: dir, shift: shift)
+            case .scale:
+                resizeScale(target: target, dir: dir, uniform: shift)
+            }
         default:
             break
         }
@@ -204,6 +230,87 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return point }
         let frame = ScreenClamp.axVisibleFrame(for: screen)
         return ScreenClamp.clamp(point: point, size: size, to: frame)
+    }
+
+    // Resize via single-edge nudge. Default direction enlarges the
+    // window in the arrow direction; shift inverts so the edge moves
+    // back into the window.
+    private func resizeEdges(target: AXUIElement, dir: ArrowDirection, shift: Bool) {
+        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
+        let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+        let signed = shift ? -step : step
+
+        var newPos = pos
+        var newSize = size
+
+        switch dir {
+        case .up:
+            newPos.y -= signed
+            newSize.height += signed
+        case .down:
+            newSize.height += signed
+        case .left:
+            newPos.x -= signed
+            newSize.width += signed
+        case .right:
+            newSize.width += signed
+        }
+
+        let maxSize = currentMaxSize()
+        let clampedSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: maxSize)
+
+        // Re-pin the non-moving edge after clamping so the user-visible
+        // edge moves at the requested speed even if the size hits its
+        // bound.
+        switch dir {
+        case .up:
+            newPos.y = pos.y + (size.height - clampedSize.height)
+        case .left:
+            newPos.x = pos.x + (size.width - clampedSize.width)
+        case .down, .right:
+            break
+        }
+
+        AXWindowIO.setSize(target, clampedSize)
+        AXWindowIO.setPosition(target, newPos)
+        overlay.updateFrame(CGRect(origin: newPos, size: clampedSize))
+    }
+
+    // Scale around the window center; shift scales both axes uniformly.
+    private func resizeScale(target: AXUIElement, dir: ArrowDirection, uniform: Bool) {
+        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
+        let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+
+        var newSize = size
+        let growHeight = (dir == .up) || (uniform && (dir == .right))
+        let shrinkHeight = (dir == .down) || (uniform && (dir == .left))
+        let growWidth = (dir == .right) || (uniform && (dir == .up))
+        let shrinkWidth = (dir == .left) || (uniform && (dir == .down))
+
+        if growHeight { newSize.height += step }
+        if shrinkHeight { newSize.height -= step }
+        if growWidth { newSize.width += step }
+        if shrinkWidth { newSize.width -= step }
+
+        let maxSize = currentMaxSize()
+        let clampedSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: maxSize)
+
+        let centerX = pos.x + size.width / 2.0
+        let centerY = pos.y + size.height / 2.0
+        let newPos = CGPoint(x: centerX - clampedSize.width / 2.0, y: centerY - clampedSize.height / 2.0)
+        let pinned = clampToVisibleFrame(point: newPos, size: clampedSize)
+
+        AXWindowIO.setSize(target, clampedSize)
+        AXWindowIO.setPosition(target, pinned)
+        overlay.updateFrame(CGRect(origin: pinned, size: clampedSize))
+    }
+
+    private func currentMaxSize() -> CGSize {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+            return CGSize(width: 4096, height: 4096)
+        }
+        let frame = ScreenClamp.axVisibleFrame(for: screen)
+        return CGSize(width: frame.width * 0.8, height: frame.height * 0.8)
     }
 
     // MotionEngineDelegate
