@@ -2,17 +2,14 @@ import SwiftUI
 import AppKit
 import ApplicationServices
 
-// Tab 4 per spec section 5.2. App identity, version, repo link, and
-// the live AX permission status with a deep link into System Settings.
-// AX status is polled while the tab is visible because macOS does not
-// post a notification when the user toggles the permission in System
-// Settings.
+// macOS caches AX trust state per binary signature, so a granted
+// permission may not become visible to the running process until it
+// relaunches. AboutTab polls AXIsProcessTrusted while visible (catches
+// the cases where TCC does push the new state) and offers a manual
+// Refresh + a Quit button so the user can force the issue.
 struct AboutTab: View {
 
-    @State private var hasAXPermission: Bool = AXIsProcessTrusted()
-
-    private let pollInterval: TimeInterval = 2.0
-    private let pollTimer = Timer.publish(every: 2.0, on: .main, in: .common).autoconnect()
+    @StateObject private var ax = AXPermissionWatcher()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -30,13 +27,29 @@ struct AboutTab: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("Accessibility permission")
                     .font(.headline)
+
                 axStatusRow
-                Text("FloatKey needs Accessibility access to read window positions and write new ones via the AXUIElement API. Without this, ⌘⇧F detection silently fails.")
+
+                Text("FloatKey needs Accessibility access to read window positions and write new ones via AXUIElement. Without this, the detect hotkey silently fails.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+
+                Text("macOS ties this permission to the binary's code signature, so a fresh build often shows up as a different app. After granting access in System Settings, click Refresh; if the status doesn't update, Quit and relaunch the app.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 4)
+
+                if let path = binaryPath {
+                    Text("Running: \(path)")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                        .textSelection(.enabled)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                }
             }
 
             Divider()
@@ -49,24 +62,35 @@ struct AboutTab: View {
             Spacer()
         }
         .padding(24)
-        .onReceive(pollTimer) { _ in
-            hasAXPermission = AXIsProcessTrusted()
-        }
+        .onAppear { ax.start() }
+        .onDisappear { ax.stop() }
     }
 
     @ViewBuilder
     private var axStatusRow: some View {
         HStack(spacing: 12) {
-            if hasAXPermission {
+            if ax.isTrusted {
                 Label("granted", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
             } else {
                 Label("not granted", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
+            }
+
+            Spacer()
+
+            Button("Refresh") { ax.refresh() }
+
+            if !ax.isTrusted {
                 Button("Open System Settings") {
                     openAccessibilitySettings()
                 }
             }
+
+            Button("Quit FloatKey") {
+                NSApp.terminate(nil)
+            }
+            .help("Quit and relaunch to force macOS to re-check Accessibility for this binary.")
         }
     }
 
@@ -89,6 +113,38 @@ struct AboutTab: View {
 
     private var bundleID: String {
         Bundle.main.bundleIdentifier ?? "?"
+    }
+
+    private var binaryPath: String? {
+        Bundle.main.bundlePath
+    }
+}
+
+@MainActor
+final class AXPermissionWatcher: ObservableObject {
+
+    @Published var isTrusted: Bool = AXIsProcessTrusted()
+
+    private var pollTask: Task<Void, Never>?
+
+    func start() {
+        refresh()
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                self?.refresh()
+            }
+        }
+    }
+
+    func stop() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    func refresh() {
+        isTrusted = AXIsProcessTrusted()
     }
 }
 
