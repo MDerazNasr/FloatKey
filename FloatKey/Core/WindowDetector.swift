@@ -43,7 +43,18 @@ final class WindowDetector {
     }
 
     func detect() -> Result<AXUIElement, DetectError> {
-        guard let pid = supportedBrowserPID() else { return .failure(.noBrowserRunning) }
+        guard AXIsProcessTrusted() else {
+            NSLog("FloatKey/detect: AXIsProcessTrusted=false, grant Accessibility and relaunch")
+            return .failure(.axQueryFailed)
+        }
+        NSLog("FloatKey/detect: AXIsProcessTrusted=true, proceeding")
+
+        guard let pid = supportedBrowserPID() else {
+            NSLog("FloatKey/detect: no supported browser running. Frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "<nil>")")
+            return .failure(.noBrowserRunning)
+        }
+        let bid = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "<unknown>"
+        NSLog("FloatKey/detect: targeting pid=\(pid) bundle=\(bid)")
         return findFloatingWindow(in: pid)
     }
 
@@ -74,19 +85,38 @@ final class WindowDetector {
         let app = AXUIElementCreateApplication(pid)
         var windowsRef: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef)
+        NSLog("FloatKey/detect: pid=\(pid) AX kAXWindowsAttribute status=\(status.rawValue)")
+
         guard status == .success, let raw = windowsRef as? [AXUIElement] else {
             return .failure(.axQueryFailed)
         }
 
+        NSLog("FloatKey/detect: pid=\(pid) returned \(raw.count) window(s)")
+
         let candidates: [CandidateWindow] = raw.compactMap { win in
-            guard let size = readSize(win) else { return nil }
-            return CandidateWindow(element: win, size: size, subrole: readSubrole(win))
+            guard let size = readSize(win) else {
+                NSLog("FloatKey/detect: skipped window without readable size")
+                return nil
+            }
+            let subrole = readSubrole(win)
+            let title = readTitle(win) ?? "<no title>"
+            let pass = CandidateWindow.passesFilter(CandidateWindow(element: win, size: size, subrole: subrole))
+            NSLog("FloatKey/detect: candidate title=\(title) size=\(Int(size.width))x\(Int(size.height)) subrole=\(subrole ?? "<nil>") passes=\(pass)")
+            return CandidateWindow(element: win, size: size, subrole: subrole)
         }
 
         guard let pick = CandidateWindow.smallestByArea(candidates) else {
+            NSLog("FloatKey/detect: no candidate passed the filter")
             return .failure(.noFloatingWindow)
         }
+        NSLog("FloatKey/detect: picked window size=\(Int(pick.size.width))x\(Int(pick.size.height)) subrole=\(pick.subrole ?? "<nil>")")
         return .success(pick.element)
+    }
+
+    private func readTitle(_ window: AXUIElement) -> String? {
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &ref) == .success else { return nil }
+        return ref as? String
     }
 
     private func readSize(_ window: AXUIElement) -> CGSize? {
