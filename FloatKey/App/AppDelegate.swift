@@ -33,12 +33,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     private(set) var targetWindow: AXUIElement?
 
     private var settingsWindow: NSWindow?
+    private var hotkeyRetryTask: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerDefaults()
         promptForAccessibilityIfNeeded()
         applyLaunchAtLogin(enabled: UserDefaults.standard.bool(forKey: Settings.Keys.launchAtLogin))
-        hotkeyListener.start()
+        let installed = hotkeyListener.start()
+        if !installed {
+            startHotkeyRetryLoop()
+        }
+    }
+
+    // If AX permission is granted after launch, the tap created at
+    // launch returned nil and the global hotkey is dead until restart.
+    // Polling lets the listener install itself as soon as the user
+    // grants access, no relaunch required.
+    private func startHotkeyRetryLoop() {
+        hotkeyRetryTask?.cancel()
+        hotkeyRetryTask = Task { [weak self] in
+            for _ in 0..<60 {
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+                guard let self = self else { return }
+                if self.hotkeyListener.start() {
+                    return
+                }
+            }
+        }
     }
 
     func showSettings() {
@@ -63,6 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
 
     func detectWindow() {
         guard state.isEnabled else { return }
+        // Cheap retry path: if the menu-driven detect runs while the
+        // global tap is missing (AX granted post-launch), this gets the
+        // arrow keys hijacking the browser fixed before the user
+        // notices.
+        _ = hotkeyListener.start()
         switch detector.detect() {
         case .success(let window):
             targetWindow = window

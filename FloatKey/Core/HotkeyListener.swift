@@ -24,11 +24,14 @@ final class HotkeyListener {
         self.delegate = delegate
     }
 
-    func start() {
-        guard tap == nil else { return }
+    var isInstalled: Bool { tap != nil }
+
+    @discardableResult
+    func start() -> Bool {
+        if tap != nil { return true }
         guard AXIsProcessTrusted() else {
-            NSLog("FloatKey: HotkeyListener.start aborted, no Accessibility permission yet")
-            return
+            DetectLog.line("HotkeyListener.start: AXIsProcessTrusted=false, deferring")
+            return false
         }
 
         let mask = CGEventMask((1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue))
@@ -42,8 +45,8 @@ final class HotkeyListener {
             callback: HotkeyListener.tapCallback,
             userInfo: userInfo
         ) else {
-            NSLog("FloatKey: CGEvent.tapCreate returned nil")
-            return
+            DetectLog.line("HotkeyListener.start: CGEvent.tapCreate returned nil")
+            return false
         }
 
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
@@ -52,6 +55,8 @@ final class HotkeyListener {
 
         self.tap = tap
         self.runLoopSource = source
+        DetectLog.line("HotkeyListener.start: tap installed")
+        return true
     }
 
     func stop() {
