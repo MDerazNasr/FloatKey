@@ -321,77 +321,112 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         return ScreenClamp.clamp(point: point, size: size, to: frame)
     }
 
-    // Resize via single-edge nudge. Default direction enlarges the
-    // window in the arrow direction; shift inverts so the edge moves
-    // back into the window.
+    // Edges sub-mode: each arrow moves one edge. Default direction
+    // grows the window in the arrow direction (right=wider, down=taller,
+    // up=taller-from-top, left=wider-from-left). Shift inverts so the
+    // edge moves into the window (shrinking).
+    //
+    // The implementation works on the full CGRect so the moving edge
+    // moves by exactly the resize step (after min/max clamp) and the
+    // opposite edge stays pinned in absolute coordinates.
     private func resizeEdges(target: AXUIElement, dir: ArrowDirection, shift: Bool) {
-        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
-        let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
-        let signed = shift ? -step : step
+        guard let oldFrame = AXWindowIO.frame(target) else {
+            DetectLog.line("resizeEdges: AXWindowIO.frame returned nil")
+            return
+        }
+        let step = CGFloat(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+        let signed: CGFloat = shift ? -step : step
 
-        var newPos = pos
-        var newSize = size
+        let oldRight = oldFrame.origin.x + oldFrame.size.width
+        let oldBottom = oldFrame.origin.y + oldFrame.size.height
+        var newFrame = oldFrame
 
         switch dir {
-        case .up:
-            newPos.y -= signed
-            newSize.height += signed
-        case .down:
-            newSize.height += signed
-        case .left:
-            newPos.x -= signed
-            newSize.width += signed
         case .right:
-            newSize.width += signed
-        }
-
-        let maxSize = currentMaxSize()
-        let clampedSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: maxSize)
-
-        // Re-pin the non-moving edge after clamping so the user-visible
-        // edge moves at the requested speed even if the size hits its
-        // bound.
-        switch dir {
-        case .up:
-            newPos.y = pos.y + (size.height - clampedSize.height)
+            newFrame.size.width = oldFrame.size.width + signed
+        case .down:
+            newFrame.size.height = oldFrame.size.height + signed
         case .left:
-            newPos.x = pos.x + (size.width - clampedSize.width)
-        case .down, .right:
-            break
+            newFrame.size.width = oldFrame.size.width + signed
+        case .up:
+            newFrame.size.height = oldFrame.size.height + signed
         }
 
-        AXWindowIO.setSize(target, clampedSize)
-        AXWindowIO.setPosition(target, newPos)
-        overlay.updateFrame(CGRect(origin: newPos, size: clampedSize))
+        newFrame.size = ScreenClamp.clamp(size: newFrame.size, min: Self.minSize, max: currentMaxSize())
+
+        // After size clamp, re-anchor so the non-moving edge stays
+        // exactly where it was.
+        switch dir {
+        case .right:
+            newFrame.origin.x = oldFrame.origin.x
+        case .down:
+            newFrame.origin.y = oldFrame.origin.y
+        case .left:
+            newFrame.origin.x = oldRight - newFrame.size.width
+        case .up:
+            newFrame.origin.y = oldBottom - newFrame.size.height
+        }
+
+        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "edges \(dir) shift=\(shift)")
     }
 
-    // Scale around the window center; shift scales both axes uniformly.
+    // Scale sub-mode: arrows grow/shrink one axis around the window
+    // center. up=taller, down=shorter, right=wider, left=narrower.
+    // Shift makes both axes move uniformly so the aspect ratio is
+    // preserved.
     private func resizeScale(target: AXUIElement, dir: ArrowDirection, uniform: Bool) {
-        guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
-        let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+        guard let oldFrame = AXWindowIO.frame(target) else {
+            DetectLog.line("resizeScale: AXWindowIO.frame returned nil")
+            return
+        }
+        let step = CGFloat(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+        let center = CGPoint(x: oldFrame.midX, y: oldFrame.midY)
 
-        var newSize = size
-        let growHeight = (dir == .up) || (uniform && (dir == .right))
-        let shrinkHeight = (dir == .down) || (uniform && (dir == .left))
-        let growWidth = (dir == .right) || (uniform && (dir == .up))
-        let shrinkWidth = (dir == .left) || (uniform && (dir == .down))
+        var newSize = oldFrame.size
 
-        if growHeight { newSize.height += step }
-        if shrinkHeight { newSize.height -= step }
-        if growWidth { newSize.width += step }
-        if shrinkWidth { newSize.width -= step }
+        if uniform {
+            let grow = (dir == .up || dir == .right)
+            let signed: CGFloat = grow ? step : -step
+            newSize.width += signed
+            newSize.height += signed
+        } else {
+            switch dir {
+            case .up: newSize.height += step
+            case .down: newSize.height -= step
+            case .right: newSize.width += step
+            case .left: newSize.width -= step
+            }
+        }
 
-        let maxSize = currentMaxSize()
-        let clampedSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: maxSize)
+        newSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: currentMaxSize())
 
-        let centerX = pos.x + size.width / 2.0
-        let centerY = pos.y + size.height / 2.0
-        let newPos = CGPoint(x: centerX - clampedSize.width / 2.0, y: centerY - clampedSize.height / 2.0)
-        let pinned = clampToVisibleFrame(point: newPos, size: clampedSize)
+        var newFrame = CGRect(
+            x: center.x - newSize.width / 2.0,
+            y: center.y - newSize.height / 2.0,
+            width: newSize.width,
+            height: newSize.height
+        )
+        newFrame.origin = clampToVisibleFrame(point: newFrame.origin, size: newFrame.size)
 
-        AXWindowIO.setSize(target, clampedSize)
-        AXWindowIO.setPosition(target, pinned)
-        overlay.updateFrame(CGRect(origin: pinned, size: clampedSize))
+        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "scale \(dir) uniform=\(uniform)")
+    }
+
+    // Writes size first (so the window can grow before we re-anchor)
+    // then position, reads both back, logs the AX status codes plus
+    // the round-tripped frame so we can tell whether AX accepted the
+    // write or the browser clamped it.
+    private func applyResize(target: AXUIElement, oldFrame: CGRect, newFrame: CGRect, tag: String) {
+        let sizeStatus = AXWindowIO.setSize(target, newFrame.size)
+        let posStatus = AXWindowIO.setPosition(target, newFrame.origin)
+
+        let actual = AXWindowIO.frame(target) ?? newFrame
+        DetectLog.line("resize \(tag) old=\(rectDesc(oldFrame)) requested=\(rectDesc(newFrame)) actual=\(rectDesc(actual)) sizeStatus=\(sizeStatus.rawValue) posStatus=\(posStatus.rawValue)")
+
+        overlay.updateFrame(actual)
+    }
+
+    private func rectDesc(_ r: CGRect) -> String {
+        "(\(Int(r.origin.x)),\(Int(r.origin.y)) \(Int(r.size.width))x\(Int(r.size.height)))"
     }
 
     private func currentMaxSize() -> CGSize {
