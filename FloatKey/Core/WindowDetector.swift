@@ -2,6 +2,32 @@ import Foundation
 import AppKit
 import ApplicationServices
 
+// Diagnostic log written to a fixed path so it works regardless of
+// launch method. NSLog and unified-log subsystems get filtered on
+// macOS 26 in ways we cannot easily configure from a sandbox-disabled
+// LSUIElement build, so a plain append-only file is the most reliable
+// channel for "tell me what AX returned" diagnosis.
+enum DetectLog {
+    static let path = "/tmp/floatkey-detect.log"
+
+    static func line(_ message: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let text = "\(stamp) \(message)\n"
+        guard let data = text.data(using: .utf8) else { return }
+
+        let url = URL(fileURLWithPath: path)
+        if FileManager.default.fileExists(atPath: path) {
+            if let handle = try? FileHandle(forWritingTo: url) {
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: data)
+                try? handle.close()
+            }
+        } else {
+            try? data.write(to: url)
+        }
+    }
+}
+
 // CandidateWindow snapshots the AX attributes we read once during
 // detection so the filter / picker can be tested as pure functions
 // without touching AXUIElement during unit tests.
@@ -44,72 +70,94 @@ final class WindowDetector {
 
     func detect() -> Result<AXUIElement, DetectError> {
         guard AXIsProcessTrusted() else {
-            NSLog("FloatKey/detect: AXIsProcessTrusted=false, grant Accessibility and relaunch")
+            DetectLog.line("FloatKey/detect: AXIsProcessTrusted=false, grant Accessibility and relaunch")
             return .failure(.axQueryFailed)
         }
-        NSLog("FloatKey/detect: AXIsProcessTrusted=true, proceeding")
 
-        guard let pid = supportedBrowserPID() else {
-            NSLog("FloatKey/detect: no supported browser running. Frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "<nil>")")
+        let candidatePIDs = orderedBrowserPIDs()
+        if candidatePIDs.isEmpty {
+            DetectLog.line("FloatKey/detect: no supported browser running. Frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "<nil>")")
             return .failure(.noBrowserRunning)
         }
-        let bid = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "<unknown>"
-        NSLog("FloatKey/detect: targeting pid=\(pid) bundle=\(bid)")
-        return findFloatingWindow(in: pid)
+
+        DetectLog.line("FloatKey/detect: will try pids in order \(candidatePIDs.map { "\($0.0)/\($0.1)" }.joined(separator: ", "))")
+
+        var lastError: DetectError = .noFloatingWindow
+        for (pid, bid) in candidatePIDs {
+            DetectLog.line("FloatKey/detect: trying pid=\(pid) bundle=\(bid)")
+            switch findFloatingWindow(in: pid) {
+            case .success(let window):
+                DetectLog.line("FloatKey/detect: picked from pid=\(pid) bundle=\(bid)")
+                return .success(window)
+            case .failure(let err):
+                lastError = err
+            }
+        }
+        DetectLog.line("FloatKey/detect: every candidate browser yielded no floating window")
+        return .failure(lastError)
     }
 
-    // Picks the running browser PID by walking the user's priority
-    // list. The frontmost browser wins if it is supported; otherwise
-    // we fall back to the topmost-priority running supported app so
-    // pressing detect from any context still finds a target.
-    private func supportedBrowserPID() -> pid_t? {
+    // Yields (pid, bundleID) pairs ranked so that the frontmost
+    // supported browser is first, then everything else in the user's
+    // priority order. Trying multiple candidates fixes intermittent
+    // detect failures when more than one supported browser is running
+    // but the PiP only lives in one of them.
+    private func orderedBrowserPIDs() -> [(pid_t, String)] {
         let priority = (UserDefaults.standard.array(forKey: Settings.Keys.browserPriority) as? [String])
             ?? Settings.Defaults.browserPriority
+        let prioritySet = Set(priority)
+        let running = NSWorkspace.shared.runningApplications
+
+        var result: [(pid_t, String)] = []
+        var seen = Set<pid_t>()
 
         if let front = NSWorkspace.shared.frontmostApplication,
            let bid = front.bundleIdentifier,
-           priority.contains(bid) {
-            return front.processIdentifier
+           prioritySet.contains(bid) {
+            result.append((front.processIdentifier, bid))
+            seen.insert(front.processIdentifier)
         }
 
-        let running = NSWorkspace.shared.runningApplications
         for bid in priority {
-            if let app = running.first(where: { $0.bundleIdentifier == bid }) {
-                return app.processIdentifier
+            for app in running where app.bundleIdentifier == bid {
+                if !seen.contains(app.processIdentifier) {
+                    result.append((app.processIdentifier, bid))
+                    seen.insert(app.processIdentifier)
+                }
             }
         }
-        return nil
+        return result
     }
 
     private func findFloatingWindow(in pid: pid_t) -> Result<AXUIElement, DetectError> {
         let app = AXUIElementCreateApplication(pid)
         var windowsRef: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef)
-        NSLog("FloatKey/detect: pid=\(pid) AX kAXWindowsAttribute status=\(status.rawValue)")
+        DetectLog.line("FloatKey/detect: pid=\(pid) AX kAXWindowsAttribute status=\(status.rawValue)")
 
         guard status == .success, let raw = windowsRef as? [AXUIElement] else {
             return .failure(.axQueryFailed)
         }
 
-        NSLog("FloatKey/detect: pid=\(pid) returned \(raw.count) window(s)")
+        DetectLog.line("FloatKey/detect: pid=\(pid) returned \(raw.count) window(s)")
 
         let candidates: [CandidateWindow] = raw.compactMap { win in
             guard let size = readSize(win) else {
-                NSLog("FloatKey/detect: skipped window without readable size")
+                DetectLog.line("FloatKey/detect: skipped window without readable size")
                 return nil
             }
             let subrole = readSubrole(win)
             let title = readTitle(win) ?? "<no title>"
             let pass = CandidateWindow.passesFilter(CandidateWindow(element: win, size: size, subrole: subrole))
-            NSLog("FloatKey/detect: candidate title=\(title) size=\(Int(size.width))x\(Int(size.height)) subrole=\(subrole ?? "<nil>") passes=\(pass)")
+            DetectLog.line("FloatKey/detect: candidate title=\(title) size=\(Int(size.width))x\(Int(size.height)) subrole=\(subrole ?? "<nil>") passes=\(pass)")
             return CandidateWindow(element: win, size: size, subrole: subrole)
         }
 
         guard let pick = CandidateWindow.smallestByArea(candidates) else {
-            NSLog("FloatKey/detect: no candidate passed the filter")
+            DetectLog.line("FloatKey/detect: no candidate passed the filter")
             return .failure(.noFloatingWindow)
         }
-        NSLog("FloatKey/detect: picked window size=\(Int(pick.size.width))x\(Int(pick.size.height)) subrole=\(pick.subrole ?? "<nil>")")
+        DetectLog.line("FloatKey/detect: picked window size=\(Int(pick.size.width))x\(Int(pick.size.height)) subrole=\(pick.subrole ?? "<nil>")")
         return .success(pick.element)
     }
 
