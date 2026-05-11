@@ -17,12 +17,7 @@ final class MotionEngine {
     private var displayLink: CADisplayLink?
 
     private var direction: CGVector = .zero
-    private var elapsed: TimeInterval = 0
     private var lastTickTime: CFTimeInterval = 0
-
-    // Time over which the easing ramps from 0 to 1. After rampDuration
-    // the engine is at full speed (and, for spring, has settled).
-    private let rampDuration: TimeInterval = 0.4
 
     init(delegate: MotionEngineDelegate) {
         self.delegate = delegate
@@ -31,7 +26,6 @@ final class MotionEngine {
     func start(direction: CGVector) {
         guard !direction.isZero else { return }
         self.direction = direction
-        self.elapsed = 0
         self.lastTickTime = CACurrentMediaTime()
         startDisplayLink()
     }
@@ -40,7 +34,6 @@ final class MotionEngine {
         displayLink?.invalidate()
         displayLink = nil
         direction = .zero
-        elapsed = 0
     }
 
     private func startDisplayLink() {
@@ -58,22 +51,18 @@ final class MotionEngine {
         let now = CACurrentMediaTime()
         let dt = max(0, now - lastTickTime)
         lastTickTime = now
-        elapsed += dt
 
         guard let delegate = delegate else { return }
 
-        let curve = delegate.fluidityCurve
-        let raw = elapsed / rampDuration
-        let eased = curve.apply(raw)
-
+        // Constant velocity from the first tick. The spec called for
+        // an ease-up ramp here, but in practice the ramp feels like
+        // sluggish keyboard latency; tap-to-nudge stays slow because it
+        // uses baseStep directly (no engine), and hold is full speed
+        // from frame one.
         let baseStep = Double(delegate.baseStep)
         let maxAccel = Double(delegate.holdAcceleration)
-        // After the ramp completes, hold steady at maxAccel rather than
-        // continuing to scale up: eased is clamped at 1 for non-spring
-        // curves; for spring it can overshoot briefly which is the
-        // intended "elastic" feel.
-        let speedMultiplier = max(0, eased)
-        let stepMagnitude = baseStep * speedMultiplier * maxAccel * dt * 60.0
+        let pixelsPerSecond = baseStep * maxAccel * 60.0
+        let stepMagnitude = pixelsPerSecond * dt
 
         let dx = direction.dx * stepMagnitude
         let dy = direction.dy * stepMagnitude

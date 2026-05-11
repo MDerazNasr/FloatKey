@@ -35,6 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     private var settingsWindow: NSWindow?
     private var hotkeyRetryTask: Task<Void, Never>?
 
+    // Display-link-driven poller that keeps the overlay glued to the
+    // target window whenever its AX frame changes (mouse drag, browser
+    // refit, etc.). Stops automatically when the target is cleared.
+    private var trackerLink: CADisplayLink?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerDefaults()
         promptForAccessibilityIfNeeded()
@@ -101,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
                     hud.show(text: HUDText.detect, near: frame)
                 }
             }
+            startTracker()
             NSLog("FloatKey: detected floating window")
         case .failure(let err):
             targetWindow = nil
@@ -122,7 +128,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         overlay.hide()
         hud.hide()
         motionEngine.stop()
+        stopTracker()
         heldArrow = nil
+    }
+
+    private func startTracker() {
+        if trackerLink != nil { return }
+        let screen = NSScreen.main ?? NSScreen.screens.first
+        guard let link = screen?.displayLink(target: self, selector: #selector(trackerTick(_:))) else { return }
+        link.add(to: .main, forMode: .common)
+        trackerLink = link
+    }
+
+    private func stopTracker() {
+        trackerLink?.invalidate()
+        trackerLink = nil
+    }
+
+    @objc private func trackerTick(_ link: CADisplayLink) {
+        guard let target = targetWindow else {
+            stopTracker()
+            return
+        }
+        guard AXWindowIO.isAlive(target) else {
+            // Window closed mid-session: silently exit per spec gotcha 4.
+            clearTarget()
+            return
+        }
+        guard let frame = AXWindowIO.frame(target) else { return }
+        overlay.updateFrame(frame)
     }
 
     // Seeds UserDefaults so first-run reads in feature code return spec
