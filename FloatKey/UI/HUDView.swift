@@ -120,6 +120,5 @@ enum HUDText {
     static let detect = "FloatKey  ·  M move  ·  S resize"
     static let none = "no floating window detected"
     static let move = "MOVE  ·  arrows to move  ·  S resize  ·  ESC exit"
-    static let resizeEdges = "RESIZE  ·  edges  ·  Tab scale  ·  M move  ·  ESC exit"
-    static let resizeScale = "RESIZE  ·  scale  ·  Tab edges  ·  M move  ·  ESC exit"
+    static let resize = "RESIZE  ·  arrows drag the corner  ·  M move  ·  ESC exit"
 }

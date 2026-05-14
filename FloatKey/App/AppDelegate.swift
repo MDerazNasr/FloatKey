@@ -227,15 +227,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
 
     func invokeEnterResize() {
         state.enterResize()
-        if case .resize = state.mode {
+        if state.mode == .resize {
             overlay.updateColor(OverlayPalette.resize)
             hudForCurrentMode()
         }
     }
 
     func invokeToggleResizeSubmode() {
-        state.toggleResizeSubmode()
-        hudForCurrentMode()
+        // No-op now that resize is a single unified mode. Kept on the
+        // protocol so the Tab key still gets consumed in active mode
+        // instead of leaking through to the focused browser.
     }
 
     private func hudForCurrentMode() {
@@ -244,10 +245,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         switch state.mode {
         case .move:
             hud.show(text: HUDText.move, near: frame)
-        case .resize(.edges):
-            hud.show(text: HUDText.resizeEdges, near: frame)
-        case .resize(.scale):
-            hud.show(text: HUDText.resizeScale, near: frame)
+        case .resize:
+            hud.show(text: HUDText.resize, near: frame)
         case .detect:
             hud.show(text: HUDText.detect, near: frame)
         case .idle:
@@ -276,17 +275,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             } else {
                 singleStepMove(target: target, dir: dir)
             }
-        case .resize(let sub):
+        case .resize:
             heldShift = shift
             // Resize is always discrete-per-keypress for predictability;
             // streaming a resize via the motion engine fights AX's
             // resize granularity in some browsers and produces jitter.
-            switch sub {
-            case .edges:
-                resizeEdges(target: target, dir: dir, shift: shift)
-            case .scale:
-                resizeScale(target: target, dir: dir, uniform: shift)
-            }
+            resizeCornerDrag(target: target, dir: dir)
         default:
             break
         }
@@ -321,94 +315,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         return ScreenClamp.clamp(point: point, size: size, to: frame)
     }
 
-    // Edges sub-mode: each arrow moves one edge. Default direction
-    // grows the window in the arrow direction (right=wider, down=taller,
-    // up=taller-from-top, left=wider-from-left). Shift inverts so the
-    // edge moves into the window (shrinking).
-    //
-    // The implementation works on the full CGRect so the moving edge
-    // moves by exactly the resize step (after min/max clamp) and the
-    // opposite edge stays pinned in absolute coordinates.
-    private func resizeEdges(target: AXUIElement, dir: ArrowDirection, shift: Bool) {
+    // Resize behaves like dragging the bottom-right corner of the
+    // window. The top-left corner is always pinned; arrows move the
+    // bottom-right corner in the arrow direction. Right/Down grow the
+    // window; Left/Up shrink it (the corner moves into the window).
+    // Min size 160x90 and max 80% of the screen cap the result.
+    private func resizeCornerDrag(target: AXUIElement, dir: ArrowDirection) {
         guard let oldFrame = AXWindowIO.frame(target) else {
-            DetectLog.line("resizeEdges: AXWindowIO.frame returned nil")
+            DetectLog.line("resizeCornerDrag: AXWindowIO.frame returned nil")
             return
         }
         let step = CGFloat(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
-        let signed: CGFloat = shift ? -step : step
-
-        let oldRight = oldFrame.origin.x + oldFrame.size.width
-        let oldBottom = oldFrame.origin.y + oldFrame.size.height
-        var newFrame = oldFrame
-
-        switch dir {
-        case .right:
-            newFrame.size.width = oldFrame.size.width + signed
-        case .down:
-            newFrame.size.height = oldFrame.size.height + signed
-        case .left:
-            newFrame.size.width = oldFrame.size.width + signed
-        case .up:
-            newFrame.size.height = oldFrame.size.height + signed
-        }
-
-        newFrame.size = ScreenClamp.clamp(size: newFrame.size, min: Self.minSize, max: currentMaxSize())
-
-        // After size clamp, re-anchor so the non-moving edge stays
-        // exactly where it was.
-        switch dir {
-        case .right:
-            newFrame.origin.x = oldFrame.origin.x
-        case .down:
-            newFrame.origin.y = oldFrame.origin.y
-        case .left:
-            newFrame.origin.x = oldRight - newFrame.size.width
-        case .up:
-            newFrame.origin.y = oldBottom - newFrame.size.height
-        }
-
-        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "edges \(dir) shift=\(shift)")
-    }
-
-    // Scale sub-mode: arrows grow/shrink one axis around the window
-    // center. up=taller, down=shorter, right=wider, left=narrower.
-    // Shift makes both axes move uniformly so the aspect ratio is
-    // preserved.
-    private func resizeScale(target: AXUIElement, dir: ArrowDirection, uniform: Bool) {
-        guard let oldFrame = AXWindowIO.frame(target) else {
-            DetectLog.line("resizeScale: AXWindowIO.frame returned nil")
-            return
-        }
-        let step = CGFloat(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
-        let center = CGPoint(x: oldFrame.midX, y: oldFrame.midY)
 
         var newSize = oldFrame.size
-
-        if uniform {
-            let grow = (dir == .up || dir == .right)
-            let signed: CGFloat = grow ? step : -step
-            newSize.width += signed
-            newSize.height += signed
-        } else {
-            switch dir {
-            case .up: newSize.height += step
-            case .down: newSize.height -= step
-            case .right: newSize.width += step
-            case .left: newSize.width -= step
-            }
+        switch dir {
+        case .right: newSize.width += step
+        case .left:  newSize.width -= step
+        case .down:  newSize.height += step
+        case .up:    newSize.height -= step
         }
 
         newSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: currentMaxSize())
 
-        var newFrame = CGRect(
-            x: center.x - newSize.width / 2.0,
-            y: center.y - newSize.height / 2.0,
-            width: newSize.width,
-            height: newSize.height
-        )
-        newFrame.origin = clampToVisibleFrame(point: newFrame.origin, size: newFrame.size)
-
-        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "scale \(dir) uniform=\(uniform)")
+        // Top-left anchor: origin never changes during a resize, only
+        // the size grows/shrinks toward the bottom-right corner.
+        let newFrame = CGRect(origin: oldFrame.origin, size: newSize)
+        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "corner-drag \(dir)")
     }
 
     // Writes size first (so the window can grow before we re-anchor)
