@@ -104,6 +104,7 @@ enum BrowserCatalog {
         case "org.mozilla.firefox": return "Firefox"
         case "com.brave.Browser": return "Brave"
         case "com.microsoft.edgemac": return "Edge"
+        case "net.imput.helium": return "Helium"
         default: return bundleID
         }
     }

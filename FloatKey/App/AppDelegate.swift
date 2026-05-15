@@ -42,12 +42,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerDefaults()
+        migrateBrowserPriority()
         promptForAccessibilityIfNeeded()
         applyLaunchAtLogin(enabled: UserDefaults.standard.bool(forKey: Settings.Keys.launchAtLogin))
         let installed = hotkeyListener.start()
         if !installed {
             startHotkeyRetryLoop()
         }
+    }
+
+    // Existing installs have a persisted priority array from a prior
+    // launch. UserDefaults.register only fills missing keys, so adding
+    // a new supported browser (e.g. Helium) would never reach those
+    // users. This appends any new spec browsers the user hasn't seen,
+    // preserving their current ordering.
+    private func migrateBrowserPriority() {
+        let defaults = UserDefaults.standard
+        guard let stored = defaults.array(forKey: Settings.Keys.browserPriority) as? [String] else { return }
+        let known = Set(stored)
+        let missing = Settings.Defaults.browserPriority.filter { !known.contains($0) }
+        guard !missing.isEmpty else { return }
+        defaults.set(stored + missing, forKey: Settings.Keys.browserPriority)
     }
 
     // If AX permission is granted after launch, the tap created at

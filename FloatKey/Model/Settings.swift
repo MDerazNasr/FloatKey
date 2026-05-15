@@ -30,7 +30,8 @@ enum Settings {
             "com.apple.Safari",
             "org.mozilla.firefox",
             "com.brave.Browser",
-            "com.microsoft.edgemac"
+            "com.microsoft.edgemac",
+            "net.imput.helium"
         ]
         static let enabled: Bool = true
     }

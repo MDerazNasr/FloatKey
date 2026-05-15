@@ -33,14 +33,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(Set(keys).count, keys.count, "duplicate key strings would silently overwrite each other in UserDefaults")
     }
 
-    func testBrowserPriorityHasSixSpecBundleIDs() {
+    func testBrowserPriorityIncludesAllSupportedBundleIDs() {
         let expected = [
             "company.thebrowser.Browser",
             "com.google.Chrome",
             "com.apple.Safari",
             "org.mozilla.firefox",
             "com.brave.Browser",
-            "com.microsoft.edgemac"
+            "com.microsoft.edgemac",
+            "net.imput.helium"
         ]
         XCTAssertEqual(Settings.Defaults.browserPriority, expected)
     }
