@@ -117,8 +117,8 @@ final class HUDController {
 // share one set of phrasings without copy-pasting through the file
 // tree.
 enum HUDText {
-    static let detect = "FloatKey  ·  M move  ·  S resize"
+    static let detect = "FloatKey  ·  M move  ·  S resize/control  ·  J/K/L media"
     static let none = "no floating window detected"
-    static let move = "MOVE  ·  arrows to move  ·  S resize  ·  ESC exit"
-    static let resize = "RESIZE  ·  arrows drag the corner  ·  M move  ·  ESC exit"
+    static let move = "MOVE  ·  arrows to move  ·  J/K/L media  ·  S resize/control  ·  ESC exit"
+    static let resize = "RESIZE/CONTROL  ·  arrows drag the corner  ·  J back · K play/pause · L forward  ·  M move  ·  ESC exit"
 }

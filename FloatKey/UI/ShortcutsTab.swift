@@ -30,14 +30,19 @@ struct ShortcutsTab: View {
             Section("Move mode") {
                 LabeledContent("Single step nudge") { keyCap("↑ ↓ ← →") }
                 LabeledContent("Continuous with easing") { keyCap("hold ↑ ↓ ← →") }
-                LabeledContent("Switch to Resize") { keyCap("S") }
+                LabeledContent("Skip back 10 seconds") { keyCap("J") }
+                LabeledContent("Play / pause") { keyCap("K") }
+                LabeledContent("Skip forward 10 seconds") { keyCap("L") }
+                LabeledContent("Switch to Resize / Control") { keyCap("S") }
                 LabeledContent("Exit to IDLE") { keyCap("ESC") }
             }
 
-            Section("Resize mode") {
-                LabeledContent("Toggle Edges / Scale") { keyCap("Tab") }
+            Section("Resize / Control mode") {
+                LabeledContent("Drag the bottom-right corner") { keyCap("↑ ↓ ← →") }
+                LabeledContent("Skip back 10 seconds") { keyCap("J") }
+                LabeledContent("Play / pause") { keyCap("K") }
+                LabeledContent("Skip forward 10 seconds") { keyCap("L") }
                 LabeledContent("Reset to last snapped size") { keyCap("R") }
-                LabeledContent("Invert edge / uniform scale") { keyCap("⇧ + arrow") }
                 LabeledContent("Switch to Move") { keyCap("M") }
                 LabeledContent("Exit to IDLE") { keyCap("ESC") }
             }
