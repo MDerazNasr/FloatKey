@@ -4,12 +4,33 @@ import ApplicationServices
 
 final class WindowDetectorTests: XCTestCase {
 
-    private func mock(width: Double, height: Double, subrole: String?) -> CandidateWindow {
+    private func mock(width: Double, height: Double, subrole: String?, title: String? = nil) -> CandidateWindow {
         CandidateWindow(
             element: AXUIElementCreateSystemWide(),
             size: CGSize(width: width, height: height),
-            subrole: subrole
+            subrole: subrole,
+            title: title
         )
+    }
+
+    func testStandardLargePiPTitlePasses() {
+        // Helium's 604x340 AXStandardWindow with the "Picture in
+        // Picture" title would fail the size and subrole rules; the
+        // title-based fallback rescues it.
+        let c = mock(width: 604, height: 340, subrole: kAXStandardWindowSubrole as String, title: "Picture in Picture")
+        XCTAssertTrue(CandidateWindow.passesFilter(c))
+    }
+
+    func testLargeStandardWindowWithoutPiPTitleFails() {
+        let c = mock(width: 1200, height: 800, subrole: kAXStandardWindowSubrole as String, title: "Some Webpage - Browser")
+        XCTAssertFalse(CandidateWindow.passesFilter(c))
+    }
+
+    func testTitleVariants() {
+        for title in ["Picture-in-Picture", "Mini Player", "MiniPlayer", "picture in picture"] {
+            let c = mock(width: 1200, height: 800, subrole: kAXStandardWindowSubrole as String, title: title)
+            XCTAssertTrue(CandidateWindow.passesFilter(c), "expected PiP title '\(title)' to pass")
+        }
     }
 
     func testStandardLargeWindowFails() {
@@ -39,25 +60,25 @@ final class WindowDetectorTests: XCTestCase {
         XCTAssertTrue(CandidateWindow.passesFilter(small))
     }
 
-    // Spec defines the size cutoff as strictly less-than (width < 500,
-    // height < 400). The boundary cases below pin the contract.
-    func testWidth499IsSmall() {
-        let c = mock(width: 499, height: 200, subrole: kAXStandardWindowSubrole as String)
+    // Size cutoff: width < 800, height < 600 (bumped from 500x400 to
+    // catch larger Chromium PiP windows like Helium's). Boundary cases:
+    func testWidth799IsSmall() {
+        let c = mock(width: 799, height: 200, subrole: kAXStandardWindowSubrole as String)
         XCTAssertTrue(CandidateWindow.passesFilter(c))
     }
 
-    func testWidth500IsNotSmall() {
-        let c = mock(width: 500, height: 200, subrole: kAXStandardWindowSubrole as String)
+    func testWidth800IsNotSmall() {
+        let c = mock(width: 800, height: 200, subrole: kAXStandardWindowSubrole as String)
         XCTAssertFalse(CandidateWindow.passesFilter(c))
     }
 
-    func testHeight399IsSmall() {
-        let c = mock(width: 100, height: 399, subrole: kAXStandardWindowSubrole as String)
+    func testHeight599IsSmall() {
+        let c = mock(width: 100, height: 599, subrole: kAXStandardWindowSubrole as String)
         XCTAssertTrue(CandidateWindow.passesFilter(c))
     }
 
-    func testHeight400IsNotSmall() {
-        let c = mock(width: 100, height: 400, subrole: kAXStandardWindowSubrole as String)
+    func testHeight600IsNotSmall() {
+        let c = mock(width: 100, height: 600, subrole: kAXStandardWindowSubrole as String)
         XCTAssertFalse(CandidateWindow.passesFilter(c))
     }
 

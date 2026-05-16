@@ -35,15 +35,31 @@ struct CandidateWindow {
     let element: AXUIElement
     let size: CGSize
     let subrole: String?
+    let title: String?
 
-    // Spec section 4.1: keep windows that are not AXStandardWindow OR
-    // are smaller than 500x400. The OR is mandatory because Arc's
-    // mini-player has a non-standard subrole AND can be wider than 500
-    // depending on the user, while Safari's PiP is standard but small.
+    // Title substrings used by Chromium / WebKit PiP windows. Helium's
+    // PiP for instance is a 604x340 AXStandardWindow titled "Picture
+    // in Picture" — neither the subrole nor the size predicate catches
+    // it, so a title fallback is required.
+    static let pipTitleHints: [String] = [
+        "picture in picture",
+        "picture-in-picture",
+        "mini player",
+        "miniplayer"
+    ]
+
+    // Spec section 4.1, extended:
+    // 1. Non-standard subrole (Arc's mini-player) -> pass.
+    // 2. Size smaller than 800x600 -> pass.
+    // 3. Title contains a PiP hint -> pass regardless of subrole/size.
     static func passesFilter(_ candidate: CandidateWindow) -> Bool {
         let isNotStandard = candidate.subrole != (kAXStandardWindowSubrole as String)
-        let isSmall = candidate.size.width < 500 && candidate.size.height < 400
-        return isNotStandard || isSmall
+        let isSmall = candidate.size.width < 800 && candidate.size.height < 600
+        let hasPiPTitle: Bool = {
+            guard let lower = candidate.title?.lowercased() else { return false }
+            return pipTitleHints.contains { lower.contains($0) }
+        }()
+        return isNotStandard || isSmall || hasPiPTitle
     }
 
     static func smallestByArea(_ candidates: [CandidateWindow]) -> CandidateWindow? {
@@ -147,10 +163,11 @@ final class WindowDetector {
                 return nil
             }
             let subrole = readSubrole(win)
-            let title = readTitle(win) ?? "<no title>"
-            let pass = CandidateWindow.passesFilter(CandidateWindow(element: win, size: size, subrole: subrole))
-            DetectLog.line("FloatKey/detect: candidate title=\(title) size=\(Int(size.width))x\(Int(size.height)) subrole=\(subrole ?? "<nil>") passes=\(pass)")
-            return CandidateWindow(element: win, size: size, subrole: subrole)
+            let title = readTitle(win)
+            let candidate = CandidateWindow(element: win, size: size, subrole: subrole, title: title)
+            let pass = CandidateWindow.passesFilter(candidate)
+            DetectLog.line("FloatKey/detect: candidate title=\(title ?? "<no title>") size=\(Int(size.width))x\(Int(size.height)) subrole=\(subrole ?? "<nil>") passes=\(pass)")
+            return candidate
         }
 
         guard let pick = CandidateWindow.smallestByArea(candidates) else {
