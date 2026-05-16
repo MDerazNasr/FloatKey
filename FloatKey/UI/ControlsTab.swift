@@ -12,6 +12,7 @@ struct ControlsTab: View {
     @AppStorage(Settings.Keys.resizeStep) private var resizeStep: Int = Settings.Defaults.resizeStep
     @AppStorage(Settings.Keys.launchAtLogin) private var launchAtLogin: Bool = Settings.Defaults.launchAtLogin
     @AppStorage(Settings.Keys.showHUDOnDetect) private var showHUDOnDetect: Bool = Settings.Defaults.showHUDOnDetect
+    @AppStorage(Settings.Keys.showDockIcon) private var showDockIcon: Bool = Settings.Defaults.showDockIcon
 
     var body: some View {
         Form {
@@ -47,6 +48,7 @@ struct ControlsTab: View {
             }
 
             Section("App") {
+                Toggle("Show Dock icon", isOn: $showDockIcon)
                 Toggle("Launch at login", isOn: $launchAtLogin)
                 Toggle("Show HUD on detect", isOn: $showHUDOnDetect)
             }

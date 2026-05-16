@@ -14,6 +14,7 @@ enum Settings {
         static let detectHotkey = "settings.detectHotkey"
         static let browserPriority = "settings.browserPriority"
         static let enabled = "settings.enabled"
+        static let showDockIcon = "settings.showDockIcon"
     }
 
     enum Defaults {
@@ -34,6 +35,7 @@ enum Settings {
             "net.imput.helium"
         ]
         static let enabled: Bool = true
+        static let showDockIcon: Bool = true
     }
 
     enum Ranges {

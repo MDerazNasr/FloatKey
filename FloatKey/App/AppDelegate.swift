@@ -45,10 +45,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         migrateBrowserPriority()
         promptForAccessibilityIfNeeded()
         applyLaunchAtLogin(enabled: UserDefaults.standard.bool(forKey: Settings.Keys.launchAtLogin))
+        applyDockIconPolicy()
+        observeDockIconSetting()
         let installed = hotkeyListener.start()
         if !installed {
             startHotkeyRetryLoop()
         }
+    }
+
+    // Activation policy toggles the Dock icon and the app-wide menu
+    // bar at runtime. .regular gives both; .accessory gives neither
+    // while keeping the MenuBarExtra alive. Applied at launch and
+    // again whenever the user flips the toggle.
+    private func applyDockIconPolicy() {
+        let show = UserDefaults.standard.bool(forKey: Settings.Keys.showDockIcon)
+        NSApp.setActivationPolicy(show ? .regular : .accessory)
+    }
+
+    private func observeDockIconSetting() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(userDefaultsDidChange),
+            name: UserDefaults.didChangeNotification,
+            object: nil
+        )
+    }
+
+    @objc private func userDefaultsDidChange(_ note: Notification) {
+        applyDockIconPolicy()
     }
 
     // Existing installs have a persisted priority array from a prior
@@ -188,7 +212,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             Settings.Keys.showHUDOnDetect: Settings.Defaults.showHUDOnDetect,
             Settings.Keys.detectHotkey: Settings.Defaults.detectHotkey,
             Settings.Keys.browserPriority: Settings.Defaults.browserPriority,
-            Settings.Keys.enabled: Settings.Defaults.enabled
+            Settings.Keys.enabled: Settings.Defaults.enabled,
+            Settings.Keys.showDockIcon: Settings.Defaults.showDockIcon
         ])
     }
 
