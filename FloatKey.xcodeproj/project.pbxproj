@@ -30,6 +30,7 @@
 		FF000000000000000000003D /* MotionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000003C /* MotionEngine.swift */; };
 		FF000000000000000000003F /* EasingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000003E /* EasingTests.swift */; };
 		FF0000000000000000000041 /* HUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000040 /* HUDView.swift */; };
+		FF0000000000000000000043 /* MediaControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000042 /* MediaControls.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,6 +71,7 @@
 		FF000000000000000000003C /* MotionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionEngine.swift; sourceTree = "<group>"; };
 		FF000000000000000000003E /* EasingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasingTests.swift; sourceTree = "<group>"; };
 		FF0000000000000000000040 /* HUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDView.swift; sourceTree = "<group>"; };
+		FF0000000000000000000042 /* MediaControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaControls.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +142,7 @@
 				FF0000000000000000000038 /* Easing.swift */,
 				FF000000000000000000003A /* SpringPhysics.swift */,
 				FF000000000000000000003C /* MotionEngine.swift */,
+				FF0000000000000000000042 /* MediaControls.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -303,6 +306,7 @@
 				FF000000000000000000003B /* SpringPhysics.swift in Sources */,
 				FF000000000000000000003D /* MotionEngine.swift in Sources */,
 				FF0000000000000000000041 /* HUDView.swift in Sources */,
+				FF0000000000000000000043 /* MediaControls.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

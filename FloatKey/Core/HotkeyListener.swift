@@ -137,6 +137,15 @@ final class HotkeyListener {
             case 15: // R
                 DispatchQueue.main.async { [weak delegate] in delegate?.invokeResetSize() }
                 return nil
+            case 38: // J - back 10s
+                DispatchQueue.main.async { [weak delegate] in delegate?.invokeMediaBack() }
+                return nil
+            case 40: // K - play/pause
+                DispatchQueue.main.async { [weak delegate] in delegate?.invokeMediaPlayPause() }
+                return nil
+            case 37: // L - forward 10s
+                DispatchQueue.main.async { [weak delegate] in delegate?.invokeMediaForward() }
+                return nil
             case 123, 124, 125, 126:
                 let dir = ArrowDirection.from(keycode: keycode)
                 let shift = event.flags.contains(.maskShift)
@@ -170,6 +179,9 @@ protocol HotkeyDelegate: AnyObject {
     func invokeResetSize()
     func invokeArrow(_ dir: ArrowDirection, shift: Bool, autorepeat: Bool)
     func invokeArrowUp(_ dir: ArrowDirection)
+    func invokeMediaBack()
+    func invokeMediaForward()
+    func invokeMediaPlayPause()
 }
 
 enum ArrowDirection {

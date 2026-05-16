@@ -308,6 +308,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         }
     }
 
+    func invokeMediaBack() {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else { return }
+        _ = MediaControls.skipBack(in: target)
+    }
+
+    func invokeMediaForward() {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else { return }
+        _ = MediaControls.skipForward(in: target)
+    }
+
+    func invokeMediaPlayPause() {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else { return }
+        _ = MediaControls.togglePlay(in: target)
+    }
+
     private func singleStepMove(target: AXUIElement, dir: ArrowDirection) {
         guard let pos = AXWindowIO.position(target), let size = AXWindowIO.size(target) else { return }
         let step = Double(UserDefaults.standard.integer(forKey: Settings.Keys.speed))
@@ -330,32 +345,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
         return ScreenClamp.clamp(point: point, size: size, to: frame)
     }
 
-    // Resize behaves like dragging the bottom-right corner of the
-    // window. The top-left corner is always pinned; arrows move the
-    // bottom-right corner in the arrow direction. Right/Down grow the
-    // window; Left/Up shrink it (the corner moves into the window).
-    // Min size 160x90 and max 80% of the screen cap the result.
+    // Resize anchors the corner closest to the screen edges and drags
+    // the opposite corner with arrow keys. A window leaning right uses
+    // a right-edge anchor so the left arrow grows it (away from the
+    // edge) and the right arrow shrinks it (into the edge). Vertical
+    // anchor follows the same rule independently.
     private func resizeCornerDrag(target: AXUIElement, dir: ArrowDirection) {
-        guard let oldFrame = AXWindowIO.frame(target) else {
-            DetectLog.line("resizeCornerDrag: AXWindowIO.frame returned nil")
+        guard let oldFrame = AXWindowIO.frame(target),
+              let screen = NSScreen.main ?? NSScreen.screens.first else {
+            DetectLog.line("resizeCornerDrag: AXWindowIO.frame or screen returned nil")
             return
         }
+        let visible = ScreenClamp.axVisibleFrame(for: screen)
         let step = CGFloat(UserDefaults.standard.integer(forKey: Settings.Keys.resizeStep))
+
+        let leftGap = oldFrame.origin.x - visible.origin.x
+        let rightGap = (visible.origin.x + visible.width) - (oldFrame.origin.x + oldFrame.size.width)
+        let topGap = oldFrame.origin.y - visible.origin.y
+        let bottomGap = (visible.origin.y + visible.height) - (oldFrame.origin.y + oldFrame.size.height)
+
+        let anchorRight = rightGap < leftGap
+        let anchorBottom = bottomGap < topGap
 
         var newSize = oldFrame.size
         switch dir {
-        case .right: newSize.width += step
-        case .left:  newSize.width -= step
-        case .down:  newSize.height += step
-        case .up:    newSize.height -= step
+        case .left:
+            // Grow when the window leans right, shrink when it leans left.
+            newSize.width += anchorRight ? step : -step
+        case .right:
+            newSize.width += anchorRight ? -step : step
+        case .up:
+            newSize.height += anchorBottom ? step : -step
+        case .down:
+            newSize.height += anchorBottom ? -step : step
         }
-
         newSize = ScreenClamp.clamp(size: newSize, min: Self.minSize, max: currentMaxSize())
 
-        // Top-left anchor: origin never changes during a resize, only
-        // the size grows/shrinks toward the bottom-right corner.
-        let newFrame = CGRect(origin: oldFrame.origin, size: newSize)
-        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "corner-drag \(dir)")
+        // Re-pin the anchored corner so changes happen relative to the
+        // edge nearest the screen boundary, not the origin.
+        let oldRight = oldFrame.origin.x + oldFrame.size.width
+        let oldBottom = oldFrame.origin.y + oldFrame.size.height
+        var newOrigin = oldFrame.origin
+        if anchorRight { newOrigin.x = oldRight - newSize.width }
+        if anchorBottom { newOrigin.y = oldBottom - newSize.height }
+
+        let newFrame = CGRect(origin: newOrigin, size: newSize)
+        let anchorTag = "\(anchorBottom ? "B" : "T")\(anchorRight ? "R" : "L")"
+        applyResize(target: target, oldFrame: oldFrame, newFrame: newFrame, tag: "anchor=\(anchorTag) \(dir)")
     }
 
     // Writes size first (so the window can grow before we re-anchor)
