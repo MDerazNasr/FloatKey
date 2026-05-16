@@ -31,6 +31,7 @@
 		FF000000000000000000003F /* EasingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000003E /* EasingTests.swift */; };
 		FF0000000000000000000041 /* HUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000040 /* HUDView.swift */; };
 		FF0000000000000000000043 /* MediaControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000042 /* MediaControls.swift */; };
+		FF0000000000000000000045 /* icon.icns in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000044 /* icon.icns */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +73,7 @@
 		FF000000000000000000003E /* EasingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasingTests.swift; sourceTree = "<group>"; };
 		FF0000000000000000000040 /* HUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDView.swift; sourceTree = "<group>"; };
 		FF0000000000000000000042 /* MediaControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaControls.swift; sourceTree = "<group>"; };
+		FF0000000000000000000044 /* icon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = icon.icns; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -174,6 +176,7 @@
 		AA0000000000000000000009 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				FF0000000000000000000044 /* icon.icns */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -271,6 +274,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FF0000000000000000000045 /* icon.icns in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
