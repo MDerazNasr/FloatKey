@@ -31,12 +31,32 @@ enum MediaControls {
 
     private static func press(in element: AXUIElement, matchingAny hints: [String], tag: String) -> Bool {
         guard let button = findButton(in: element, matchingAny: hints) else {
-            DetectLog.line("MediaControls.\(tag): no AX button matched \(hints)")
+            DetectLog.line("MediaControls.\(tag): no AX button matched \(hints). Dumping all buttons in subtree:")
+            dumpButtons(in: element, depth: 0)
             return false
         }
         let status = AXUIElementPerformAction(button, kAXPressAction as CFString)
         DetectLog.line("MediaControls.\(tag): pressed button status=\(status.rawValue)")
         return status == .success
+    }
+
+    // Emits every AXButton in the subtree with its labels, so we can
+    // see what the real PiP exposes and extend the hint lists to match.
+    private static func dumpButtons(in element: AXUIElement, depth: Int) {
+        if depth > 12 { return }
+        var childrenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenRef)
+        guard let children = childrenRef as? [AXUIElement] else { return }
+        for child in children {
+            if stringAttr(child, kAXRoleAttribute) == (kAXButtonRole as String) {
+                let title = stringAttr(child, kAXTitleAttribute) ?? ""
+                let desc = stringAttr(child, kAXDescriptionAttribute) ?? ""
+                let help = stringAttr(child, kAXHelpAttribute) ?? ""
+                let value = stringAttr(child, kAXValueAttribute) ?? ""
+                DetectLog.line("  button title=[\(title)] desc=[\(desc)] help=[\(help)] value=[\(value)]")
+            }
+            dumpButtons(in: child, depth: depth + 1)
+        }
     }
 
     // Depth-first traversal that ranks matches by hint priority. Stops
