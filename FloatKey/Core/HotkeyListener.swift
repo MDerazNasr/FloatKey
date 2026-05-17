@@ -146,6 +146,9 @@ final class HotkeyListener {
             case 37: // L - forward 10s
                 DispatchQueue.main.async { [weak delegate] in delegate?.invokeMediaForward() }
                 return nil
+            case 4: // H - toggle minimize/restore
+                DispatchQueue.main.async { [weak delegate] in delegate?.invokeToggleMinimize() }
+                return nil
             case 123, 124, 125, 126:
                 let dir = ArrowDirection.from(keycode: keycode)
                 let shift = event.flags.contains(.maskShift)
@@ -182,6 +185,7 @@ protocol HotkeyDelegate: AnyObject {
     func invokeMediaBack()
     func invokeMediaForward()
     func invokeMediaPlayPause()
+    func invokeToggleMinimize()
 }
 
 enum ArrowDirection {

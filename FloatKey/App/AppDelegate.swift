@@ -194,8 +194,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
             clearTarget()
             return
         }
+        if AXWindowIO.isMinimized(target) {
+            overlay.hide()
+            return
+        }
         guard let frame = AXWindowIO.frame(target) else { return }
-        overlay.updateFrame(frame)
+        overlay.show(around: frame, color: colorForMode())
+    }
+
+    private func colorForMode() -> NSColor {
+        switch state.mode {
+        case .move: return OverlayPalette.move
+        case .resize: return OverlayPalette.resize
+        default: return OverlayPalette.detect
+        }
     }
 
     // Seeds UserDefaults so first-run reads in feature code return spec
@@ -346,6 +358,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, HotkeyDelegate, Motion
     func invokeMediaPlayPause() {
         guard let target = targetWindow, AXWindowIO.isAlive(target) else { return }
         _ = MediaControls.togglePlay(in: target)
+    }
+
+    func invokeToggleMinimize() {
+        guard let target = targetWindow, AXWindowIO.isAlive(target) else { return }
+        let currentlyMinimized = AXWindowIO.isMinimized(target)
+        AXWindowIO.setMinimized(target, !currentlyMinimized)
+        // Hide the overlay immediately when minimizing so it does not
+        // float in the empty space the PiP just vacated. The tracker
+        // tick will keep it hidden until the window is restored.
+        if !currentlyMinimized {
+            overlay.hide()
+        }
     }
 
     private func singleStepMove(target: AXUIElement, dir: ArrowDirection) {

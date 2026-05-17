@@ -23,7 +23,11 @@ struct ShortcutsTab: View {
 
             Section("Detect mode") {
                 LabeledContent("Enter Move mode") { keyCap("M") }
-                LabeledContent("Enter Resize mode") { keyCap("S") }
+                LabeledContent("Enter Resize / Control mode") { keyCap("S") }
+                LabeledContent("Minimize / restore the floating window") { keyCap("H") }
+                LabeledContent("Skip back 10 seconds") { keyCap("J") }
+                LabeledContent("Play / pause") { keyCap("K") }
+                LabeledContent("Skip forward 10 seconds") { keyCap("L") }
                 LabeledContent("Exit to IDLE") { keyCap("ESC") }
             }
 
@@ -33,15 +37,17 @@ struct ShortcutsTab: View {
                 LabeledContent("Skip back 10 seconds") { keyCap("J") }
                 LabeledContent("Play / pause") { keyCap("K") }
                 LabeledContent("Skip forward 10 seconds") { keyCap("L") }
+                LabeledContent("Minimize / restore the floating window") { keyCap("H") }
                 LabeledContent("Switch to Resize / Control") { keyCap("S") }
                 LabeledContent("Exit to IDLE") { keyCap("ESC") }
             }
 
             Section("Resize / Control mode") {
-                LabeledContent("Drag the bottom-right corner") { keyCap("↑ ↓ ← →") }
+                LabeledContent("Drag the far corner") { keyCap("↑ ↓ ← →") }
                 LabeledContent("Skip back 10 seconds") { keyCap("J") }
                 LabeledContent("Play / pause") { keyCap("K") }
                 LabeledContent("Skip forward 10 seconds") { keyCap("L") }
+                LabeledContent("Minimize / restore the floating window") { keyCap("H") }
                 LabeledContent("Reset to last snapped size") { keyCap("R") }
                 LabeledContent("Switch to Move") { keyCap("M") }
                 LabeledContent("Exit to IDLE") { keyCap("ESC") }

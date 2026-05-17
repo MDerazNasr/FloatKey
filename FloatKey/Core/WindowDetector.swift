@@ -254,4 +254,16 @@ enum AXWindowIO {
         let result = AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &ref)
         return result == .success
     }
+
+    static func isMinimized(_ window: AXUIElement) -> Bool {
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &ref) == .success,
+              let value = ref as? Bool else { return false }
+        return value
+    }
+
+    @discardableResult
+    static func setMinimized(_ window: AXUIElement, _ minimized: Bool) -> AXError {
+        AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, minimized as CFTypeRef)
+    }
 }
